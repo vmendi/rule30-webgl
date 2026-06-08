@@ -1,0 +1,1127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Stephen Wolfram — Rule 30 in Motion</title>
+  <style>
+    :root {
+      --bg: #050712;
+      --panel: rgba(8, 13, 31, 0.72);
+      --panel-strong: rgba(12, 20, 45, 0.88);
+      --ink: #f1f7ff;
+      --muted: #8ba0c6;
+      --cyan: #48e5ff;
+      --violet: #9e6cff;
+      --amber: #ffd166;
+      --rose: #ff4d8d;
+      --green: #8dfb9f;
+      --border: rgba(117, 170, 255, 0.22);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 17% 15%, rgba(72, 229, 255, 0.20), transparent 27rem),
+        radial-gradient(circle at 87% 18%, rgba(158, 108, 255, 0.18), transparent 30rem),
+        radial-gradient(circle at 53% 100%, rgba(255, 77, 141, 0.11), transparent 34rem),
+        linear-gradient(135deg, #03040b 0%, #080d20 45%, #050712 100%);
+      color: var(--ink);
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.23;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: radial-gradient(circle at 50% 40%, black, transparent 75%);
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(255,255,255,0.030),
+        rgba(255,255,255,0.030) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      mix-blend-mode: soft-light;
+      opacity: 0.35;
+    }
+
+    #app {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 18px;
+      height: 100vh;
+      padding: 18px;
+    }
+
+    .stage {
+      position: relative;
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.055), transparent 20%),
+        rgba(3, 5, 15, 0.58);
+      box-shadow:
+        0 30px 90px rgba(0,0,0,0.48),
+        inset 0 0 80px rgba(72, 229, 255, 0.045);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: crosshair;
+    }
+
+    .hud {
+      position: absolute;
+      left: 22px;
+      top: 18px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      pointer-events: none;
+    }
+
+    .chip {
+      border: 1px solid rgba(131, 194, 255, 0.24);
+      background: rgba(4, 8, 21, 0.55);
+      backdrop-filter: blur(12px);
+      border-radius: 999px;
+      padding: 8px 11px;
+      color: rgba(235, 246, 255, 0.90);
+      font-size: 12px;
+      letter-spacing: 0.02em;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.22);
+    }
+
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 22px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.085), transparent 24%),
+        var(--panel);
+      backdrop-filter: blur(22px);
+      box-shadow: 0 30px 80px rgba(0,0,0,0.42);
+      overflow: auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(27px, 3.3vw, 42px);
+      line-height: 0.98;
+      letter-spacing: -0.055em;
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .wolfram {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 5px;
+      margin: 18px 0 20px;
+      padding: 10px;
+      border-radius: 18px;
+      background: rgba(0,0,0,0.20);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .rule-card {
+      min-width: 0;
+      border-radius: 12px;
+      padding: 7px 4px 8px;
+      text-align: center;
+      background: rgba(255,255,255,0.045);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .triplet {
+      display: flex;
+      justify-content: center;
+      gap: 2px;
+      margin-bottom: 5px;
+    }
+
+    .mini-cell {
+      width: 7px;
+      height: 7px;
+      border-radius: 2px;
+      border: 1px solid rgba(255,255,255,0.20);
+      background: rgba(255,255,255,0.06);
+    }
+
+    .mini-cell.on {
+      border-color: rgba(72,229,255,0.85);
+      background: linear-gradient(135deg, var(--cyan), var(--violet));
+      box-shadow: 0 0 10px rgba(72,229,255,0.55);
+    }
+
+    .arrow { color: rgba(255,255,255,0.30); font-size: 10px; line-height: 1; }
+    .out { color: var(--amber); font-size: 12px; font-weight: 800; line-height: 1; }
+    .out.off { color: rgba(255,255,255,0.28); }
+
+    .control-group {
+      margin: 17px 0;
+      padding: 15px;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 20px;
+      background: rgba(255,255,255,0.04);
+    }
+
+    label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 9px;
+      color: rgba(242, 248, 255, 0.88);
+      font-size: 13px;
+      font-weight: 650;
+      letter-spacing: 0.015em;
+    }
+
+    label span.value {
+      color: var(--cyan);
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--cyan);
+    }
+
+    input[type="number"] {
+      width: 96px;
+      border: 1px solid rgba(139, 181, 255, 0.28);
+      border-radius: 12px;
+      padding: 9px 10px;
+      color: var(--ink);
+      background: rgba(0,0,0,0.22);
+      font: 800 14px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .binary-readout {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      border: 1px solid rgba(72, 229, 255, 0.20);
+      border-radius: 13px;
+      padding: 9px 10px;
+      background: rgba(72, 229, 255, 0.055);
+      color: var(--cyan);
+      font: 900 14px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      letter-spacing: 0.10em;
+    }
+
+    .binary-readout small {
+      color: rgba(241, 247, 255, 0.45);
+      font: 700 10px/1 Inter, ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid rgba(139, 181, 255, 0.28);
+      color: var(--ink);
+      border-radius: 14px;
+      padding: 10px 12px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      background: linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.035));
+      box-shadow: 0 10px 24px rgba(0,0,0,0.23);
+      cursor: pointer;
+      transition: transform 130ms ease, border-color 130ms ease, background 130ms ease;
+    }
+
+    button.primary {
+      border-color: rgba(72,229,255,0.55);
+      background: linear-gradient(135deg, rgba(72,229,255,0.23), rgba(158,108,255,0.22));
+    }
+
+    button:hover { transform: translateY(-1px); border-color: rgba(255,255,255,0.42); }
+    button:active { transform: translateY(1px) scale(0.99); }
+
+    .rule-card button.out {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 23px;
+      margin-top: 3px;
+      padding: 0;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 209, 102, 0.45);
+      background: rgba(255, 209, 102, 0.12);
+      color: var(--amber);
+      box-shadow: 0 0 14px rgba(255, 209, 102, 0.12);
+      font: 900 13px/1 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "tnum" 1, "zero" 1;
+      letter-spacing: 0;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+    }
+
+    .rule-card button.out .bit-digit {
+      position: absolute;
+      left: 50%;
+      top: 54%;
+      width: 1ch;
+      height: 1em;
+      line-height: 1;
+      text-align: center;
+      transform: translate(-50%, -50%);
+    }
+
+    .rule-card button.out .bit-digit[data-value="1"] {
+      transform: translate(-50%, -50%);
+    }
+
+    .rule-card button.out.off {
+      border-color: rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.035);
+      color: rgba(255,255,255,0.36);
+      box-shadow: none;
+    }
+
+    .rule-card button.out:hover {
+      transform: translateY(-1px) scale(1.05);
+      border-color: rgba(72, 229, 255, 0.70);
+      color: white;
+      background: rgba(72, 229, 255, 0.18);
+    }
+
+    .switch-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      color: rgba(242, 248, 255, 0.85);
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    input[type="checkbox"] { transform: scale(1.15); accent-color: var(--cyan); }
+
+    .metrics {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 16px 0 0;
+    }
+
+    .metric {
+      padding: 12px;
+      border-radius: 17px;
+      background: rgba(0,0,0,0.22);
+      border: 1px solid rgba(255,255,255,0.075);
+    }
+
+    .metric b {
+      display: block;
+      color: var(--ink);
+      font-size: 20px;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .metric small {
+      display: block;
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+    }
+
+    .note {
+      margin-top: 18px;
+      padding: 14px;
+      border-radius: 18px;
+      color: rgba(234, 244, 255, 0.77);
+      background: rgba(72, 229, 255, 0.055);
+      border: 1px solid rgba(72, 229, 255, 0.15);
+      font-size: 13px;
+      line-height: 1.48;
+    }
+
+    kbd {
+      display: inline-block;
+      min-width: 1.8em;
+      padding: 2px 6px;
+      border: 1px solid rgba(255,255,255,0.20);
+      border-bottom-color: rgba(255,255,255,0.35);
+      border-radius: 7px;
+      background: rgba(0,0,0,0.35);
+      color: white;
+      font-size: 11px;
+      text-align: center;
+    }
+
+    @media (max-width: 980px) {
+      body { overflow: auto; }
+      #app { height: auto; min-height: 100vh; grid-template-columns: 1fr; }
+      .stage { height: 68vh; min-height: 430px; }
+      .panel { overflow: visible; }
+    }
+  </style>
+</head>
+<body>
+  <main id="app">
+    <section class="stage" aria-label="Animated Rule 30 cellular automaton">
+      <canvas id="ruleCanvas"></canvas>
+      <div class="hud">
+        <div class="chip" id="ruleChip">Rule 30: <strong>00011110₂</strong></div>
+        <div class="chip" id="modeChip">Seed: single active cell</div>
+        <div class="chip">GPU WebGL renderer: no 2D canvas shadows</div>
+      </div>
+    </section>
+
+    <aside class="panel">
+      <h1><span id="ruleTitle">Rule 30</span><br/>in motion</h1>
+      <p class="subtitle">
+        Stephen Wolfram’s one-dimensional cellular automaton: each new cell is born from the three cells above it. Simple local logic; chaotic global texture.
+      </p>
+
+      <div class="wolfram" id="ruleMap" aria-label="Rule 30 lookup table"></div>
+
+      <div class="control-group">
+        <label for="ruleSlider">8-bit rule selector <span class="value" id="ruleValue">30</span></label>
+        <input id="ruleSlider" type="range" min="0" max="255" value="30" />
+        <div class="row" style="margin-top:12px; align-items:center">
+          <input id="ruleNumber" type="number" min="0" max="255" step="1" value="30" aria-label="Rule number from 0 to 255" />
+          <div class="binary-readout"><small>binary</small><span id="ruleBinary">00011110</span><span>₂</span></div>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <div class="row">
+          <button class="primary" id="playPause">Play</button>
+          <button id="stepOnce">Step</button>
+          <button id="resetSingle">Single seed</button>
+          <button id="randomSeed">Random seed</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <label for="speed">Generations per second <span class="value" id="speedValue">8</span></label>
+        <input id="speed" type="range" min="1" max="30" value="8" />
+        <label for="cellSize" style="margin-top:14px">Cell size <span class="value" id="cellSizeValue">10 px</span></label>
+        <input id="cellSize" type="range" min="5" max="18" value="10" />
+        <label for="glow" style="margin-top:14px">Luminescence <span class="value" id="glowValue">35%</span></label>
+        <input id="glow" type="range" min="0" max="100" value="35" />
+      </div>
+
+      <div class="control-group">
+        <div class="switch-line">
+          <span>Wrap left/right edges</span>
+          <input id="wrapEdges" type="checkbox" />
+        </div>
+        <div class="switch-line" style="margin-top:12px">
+          <span>Show predecessor grid</span>
+          <input id="showGrid" type="checkbox" />
+        </div>
+      </div>
+
+      <div class="metrics">
+        <div class="metric"><b id="generationMetric">0</b><small>generation</small></div>
+        <div class="metric"><b id="densityMetric">0.0%</b><small>live density</small></div>
+        <div class="metric"><b id="widthMetric">0</b><small>cells wide</small></div>
+        <div class="metric"><b id="entropyMetric">0.00</b><small>binary entropy</small></div>
+      </div>
+
+      <p class="note">
+        The lookup table above is read from left to right as <strong>111, 110, …, 000</strong>. Click any output bit under an arrow to flip that rule bit. This version renders live cells with WebGL point sprites in one GPU draw call per frame. Click near the top row to edit the seed. Shortcuts: <kbd>Space</kbd> play/pause, <kbd>N</kbd> step, <kbd>R</kbd> reset, <kbd>S</kbd> save PNG.
+      </p>
+    </aside>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const canvas = document.getElementById('ruleCanvas');
+      const stage = canvas.parentElement;
+      const glOptions = {
+        alpha: false,
+        antialias: false,
+        depth: false,
+        stencil: false,
+        preserveDrawingBuffer: false,
+        powerPreference: 'high-performance'
+      };
+
+      let gl = canvas.getContext('webgl2', glOptions);
+      let rendererName = 'WebGL2 GPU renderer';
+      if (!gl) {
+        gl = canvas.getContext('webgl', glOptions) || canvas.getContext('experimental-webgl', glOptions);
+        rendererName = 'WebGL GPU renderer';
+      }
+
+      const controls = {
+        playPause: document.getElementById('playPause'),
+        stepOnce: document.getElementById('stepOnce'),
+        resetSingle: document.getElementById('resetSingle'),
+        randomSeed: document.getElementById('randomSeed'),
+        speed: document.getElementById('speed'),
+        speedValue: document.getElementById('speedValue'),
+        cellSize: document.getElementById('cellSize'),
+        cellSizeValue: document.getElementById('cellSizeValue'),
+        glow: document.getElementById('glow'),
+        glowValue: document.getElementById('glowValue'),
+        wrapEdges: document.getElementById('wrapEdges'),
+        showGrid: document.getElementById('showGrid'),
+        ruleSlider: document.getElementById('ruleSlider'),
+        ruleNumber: document.getElementById('ruleNumber'),
+        ruleValue: document.getElementById('ruleValue'),
+        ruleBinary: document.getElementById('ruleBinary'),
+        ruleChip: document.getElementById('ruleChip'),
+        ruleTitle: document.getElementById('ruleTitle'),
+        generationMetric: document.getElementById('generationMetric'),
+        densityMetric: document.getElementById('densityMetric'),
+        widthMetric: document.getElementById('widthMetric'),
+        entropyMetric: document.getElementById('entropyMetric'),
+        ruleMap: document.getElementById('ruleMap'),
+        modeChip: document.getElementById('modeChip')
+      };
+
+      const state = {
+        running: false,
+        speed: 8,
+        rule: 30,
+        ruleBits: new Uint8Array(8),
+        cellSize: 10,
+        glow: 0.35,
+        wrap: false,
+        showGrid: false,
+        cols: 0,
+        rowsVisible: 0,
+        rows: [],
+        generation: 0,
+        elapsed: 0,
+        lastTime: performance.now(),
+        seedMode: 'single active cell',
+        dpr: 1,
+        w: 0,
+        h: 0,
+        vertexData: new Float32Array(4096),
+        vertexCount: 0,
+        maxPointSize: 64,
+        frameDelay: 1000 / 30
+      };
+
+      const neighborhoods = [7, 6, 5, 4, 3, 2, 1, 0];
+      const renderPadding = {
+        x: 44,
+        top: 94,
+        bottom: 30
+      };
+      let rafPending = false;
+      let programs = null;
+      let buffers = null;
+
+      function initRuleMap() {
+        controls.ruleMap.innerHTML = neighborhoods.map(n => {
+          const bits = [(n >> 2) & 1, (n >> 1) & 1, n & 1];
+          const out = state.ruleBits[n];
+          const bitPattern = bits.join('');
+          return `
+            <div class="rule-card">
+              <div class="triplet">${bits.map(bit => `<span class="mini-cell ${bit ? 'on' : ''}"></span>`).join('')}</div>
+              <div class="arrow">↓</div>
+              <button class="out ${out ? '' : 'off'}" type="button" data-rule-bit="${n}" title="Flip output bit for ${bitPattern}" aria-label="Flip output bit for neighborhood ${bitPattern}. Currently ${out}."><span class="bit-digit" data-value="${out}">${out}</span></button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function binaryRule(rule) {
+        return rule.toString(2).padStart(8, '0');
+      }
+
+      function updateRuleBits() {
+        for (let i = 0; i < 8; i++) state.ruleBits[i] = (state.rule >> i) & 1;
+      }
+
+      function setRule(value, preserveSeed = true) {
+        const nextRule = Math.max(0, Math.min(255, Math.trunc(Number(value) || 0)));
+        state.rule = nextRule;
+        updateRuleBits();
+        const binary = binaryRule(nextRule);
+        controls.ruleSlider.value = String(nextRule);
+        controls.ruleNumber.value = String(nextRule);
+        controls.ruleValue.textContent = String(nextRule);
+        controls.ruleBinary.textContent = binary;
+        controls.ruleChip.innerHTML = `Rule ${nextRule}: <strong>${binary}₂</strong>`;
+        controls.ruleTitle.textContent = `Rule ${nextRule}`;
+        document.title = `Stephen Wolfram — Rule ${nextRule} in Motion`;
+        controls.ruleMap.setAttribute('aria-label', `Rule ${nextRule} lookup table`);
+        initRuleMap();
+
+        const seed = preserveSeed && state.rows[0] ? Uint8Array.from(state.rows[0]) : null;
+        if (seed) {
+          state.rows = [seed];
+          state.generation = 0;
+          state.elapsed = 0;
+          updateMetrics();
+          scheduleRender();
+        }
+      }
+
+      function shader(type, source) {
+        const s = gl.createShader(type);
+        gl.shaderSource(s, source);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+          const log = gl.getShaderInfoLog(s) || 'unknown shader compile error';
+          gl.deleteShader(s);
+          throw new Error(log);
+        }
+        return s;
+      }
+
+      function program(vertexSource, fragmentSource) {
+        const p = gl.createProgram();
+        gl.attachShader(p, shader(gl.VERTEX_SHADER, vertexSource));
+        gl.attachShader(p, shader(gl.FRAGMENT_SHADER, fragmentSource));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+          const log = gl.getProgramInfoLog(p) || 'unknown program link error';
+          gl.deleteProgram(p);
+          throw new Error(log);
+        }
+        return p;
+      }
+
+      function initWebGL() {
+        if (!gl) return false;
+
+        const bgVertex = `
+          attribute vec2 a_clip;
+          varying vec2 v_uv;
+          void main() {
+            v_uv = a_clip * 0.5 + 0.5;
+            gl_Position = vec4(a_clip, 0.0, 1.0);
+          }
+        `;
+
+        const bgFragment = `
+          precision mediump float;
+          varying vec2 v_uv;
+          uniform vec2 u_resolution;
+          uniform float u_time;
+          uniform float u_showGrid;
+          uniform float u_cellSize;
+          uniform vec4 u_gridRect;
+
+          void main() {
+            vec2 p = v_uv * u_resolution;
+            vec2 uv = p / max(u_resolution, vec2(1.0));
+            vec3 col = mix(vec3(0.014, 0.018, 0.042), vec3(0.026, 0.046, 0.090), uv.y);
+
+            float r1 = distance(uv, vec2(0.18 + 0.025 * sin(u_time * 0.11), 0.20));
+            float r2 = distance(uv, vec2(0.86, 0.18 + 0.020 * cos(u_time * 0.09)));
+            float r3 = distance(uv, vec2(0.52, 1.05));
+            col += vec3(0.015, 0.130, 0.170) * smoothstep(0.62, 0.0, r1);
+            col += vec3(0.110, 0.050, 0.220) * smoothstep(0.62, 0.0, r2);
+            col += vec3(0.120, 0.025, 0.070) * smoothstep(0.72, 0.0, r3);
+
+            float vignette = smoothstep(0.86, 0.30, distance(uv, vec2(0.50, 0.46)));
+            col *= 0.70 + 0.42 * vignette;
+
+            if (u_showGrid > 0.5) {
+              vec2 gp = p - u_gridRect.xy;
+              if (gp.x >= 0.0 && gp.y >= 0.0 && gp.x <= u_gridRect.z && gp.y <= u_gridRect.w) {
+                vec2 cell = fract(gp / max(u_cellSize, 1.0));
+                float gx = min(cell.x, 1.0 - cell.x);
+                float gy = min(cell.y, 1.0 - cell.y);
+                float line = 1.0 - smoothstep(0.0, 0.045, min(gx, gy));
+                col += line * vec3(0.025, 0.055, 0.095);
+              }
+            }
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `;
+
+        const cellVertex = `
+          attribute vec2 a_position;
+          attribute float a_age;
+          attribute float a_phase;
+          uniform vec2 u_resolution;
+          uniform float u_cellSize;
+          varying float v_age;
+          varying float v_phase;
+
+          void main() {
+            vec2 clip = (a_position / max(u_resolution, vec2(1.0))) * 2.0 - 1.0;
+            gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);
+            gl_PointSize = max(1.0, u_cellSize);
+            v_age = a_age;
+            v_phase = a_phase;
+          }
+        `;
+
+        const cellFragment = `
+          precision mediump float;
+          varying float v_age;
+          varying float v_phase;
+          uniform float u_time;
+          uniform float u_glow;
+
+          void main() {
+            vec2 uv = gl_PointCoord * 2.0 - 1.0;
+            float boxD = max(abs(uv.x), abs(uv.y));
+            float core = smoothstep(1.00, 0.70, boxD);
+            float halo = smoothstep(1.18, 0.08, length(uv));
+            float wave = 0.5 + 0.5 * sin(v_phase * 6.2831853 + u_time * 0.60);
+
+            vec3 cyan = vec3(0.28, 0.90, 1.00);
+            vec3 violet = vec3(0.62, 0.42, 1.00);
+            vec3 amber = vec3(1.00, 0.82, 0.38);
+            vec3 rose = vec3(1.00, 0.30, 0.55);
+            vec3 color = mix(cyan, violet, clamp(v_age * 0.82 + wave * 0.16, 0.0, 1.0));
+            color = mix(color, amber, (1.0 - v_age) * 0.16);
+            color = mix(color, rose, wave * v_age * 0.10);
+
+            float alpha = core * (0.42 + 0.58 * v_age) + halo * 0.18 * u_glow;
+            if (alpha < 0.012) discard;
+            gl_FragColor = vec4(color, alpha);
+          }
+        `;
+
+        const bg = program(bgVertex, bgFragment);
+        const cells = program(cellVertex, cellFragment);
+        programs = {
+          bg,
+          cells,
+          bgAttrs: { clip: gl.getAttribLocation(bg, 'a_clip') },
+          bgUniforms: {
+            resolution: gl.getUniformLocation(bg, 'u_resolution'),
+            time: gl.getUniformLocation(bg, 'u_time'),
+            showGrid: gl.getUniformLocation(bg, 'u_showGrid'),
+            cellSize: gl.getUniformLocation(bg, 'u_cellSize'),
+            gridRect: gl.getUniformLocation(bg, 'u_gridRect')
+          },
+          cellAttrs: {
+            position: gl.getAttribLocation(cells, 'a_position'),
+            age: gl.getAttribLocation(cells, 'a_age'),
+            phase: gl.getAttribLocation(cells, 'a_phase')
+          },
+          cellUniforms: {
+            resolution: gl.getUniformLocation(cells, 'u_resolution'),
+            cellSize: gl.getUniformLocation(cells, 'u_cellSize'),
+            time: gl.getUniformLocation(cells, 'u_time'),
+            glow: gl.getUniformLocation(cells, 'u_glow')
+          }
+        };
+
+        buffers = {
+          bg: gl.createBuffer(),
+          cells: gl.createBuffer()
+        };
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.bg);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+
+        const pointRange = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
+        state.maxPointSize = pointRange ? pointRange[1] : 64;
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.CULL_FACE);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        controls.modeChip.textContent = `Seed: ${state.seedMode}`;
+        canvas.title = rendererName + ' — one point-sprite draw call for live cells';
+        return true;
+      }
+
+      function resize() {
+        const rect = stage.getBoundingClientRect();
+        state.dpr = 1;
+        state.w = Math.max(1, Math.floor(rect.width));
+        state.h = Math.max(1, Math.floor(rect.height));
+        canvas.width = state.w;
+        canvas.height = state.h;
+        canvas.style.width = `${state.w}px`;
+        canvas.style.height = `${state.h}px`;
+
+        const nextCols = Math.max(21, Math.floor((state.w - renderPadding.x * 2) / state.cellSize));
+        const nextRowsVisible = Math.max(12, Math.floor((state.h - renderPadding.top - renderPadding.bottom) / state.cellSize));
+        if (nextCols !== state.cols || nextRowsVisible !== state.rowsVisible) {
+          rebuildForGrid(nextCols, nextRowsVisible);
+        }
+        scheduleRender();
+      }
+
+      function rebuildForGrid(cols, rowsVisible) {
+        const oldRows = state.rows;
+        const oldCols = state.cols;
+        state.cols = cols;
+        state.rowsVisible = rowsVisible;
+        controls.widthMetric.textContent = String(cols);
+
+        if (!oldRows.length || oldCols === 0) {
+          resetSingle(state.running);
+          return;
+        }
+
+        const mappedSeed = new Uint8Array(cols);
+        const oldSeed = oldRows[0];
+        const oldCenter = Math.floor(oldCols / 2);
+        const newCenter = Math.floor(cols / 2);
+        for (let i = 0; i < oldCols; i++) {
+          const j = i - oldCenter + newCenter;
+          if (j >= 0 && j < cols) mappedSeed[j] = oldSeed[i];
+        }
+        state.rows = [mappedSeed];
+        state.generation = 0;
+        const replayRows = Math.min(oldRows.length, rowsVisible + 2);
+        for (let i = 1; i < replayRows; i++) stepAutomaton();
+        updateMetrics();
+      }
+
+      function resetSingle(runningAfter = state.running) {
+        const row = new Uint8Array(state.cols || 1);
+        row[Math.floor(row.length / 2)] = 1;
+        state.rows = [row];
+        state.generation = 0;
+        state.elapsed = 0;
+        state.running = Boolean(runningAfter);
+        state.seedMode = 'single active cell';
+        controls.modeChip.textContent = 'Seed: single active cell';
+        updatePlayButton();
+        updateMetrics();
+        scheduleRender();
+      }
+
+      function resetRandom() {
+        const row = new Uint8Array(state.cols || 1);
+        for (let i = 0; i < row.length; i++) row[i] = Math.random() < 0.18 ? 1 : 0;
+        state.rows = [row];
+        state.generation = 0;
+        state.elapsed = 0;
+        state.seedMode = 'random sparse row';
+        controls.modeChip.textContent = 'Seed: random sparse row';
+        updateMetrics();
+        scheduleRender();
+      }
+
+      function stepAutomaton() {
+        if (!state.rows.length) return;
+        const prev = state.rows[state.rows.length - 1];
+        const next = new Uint8Array(state.cols);
+        const wrap = state.wrap;
+
+        for (let i = 0; i < state.cols; i++) {
+          const left = i === 0 ? (wrap ? prev[state.cols - 1] : 0) : prev[i - 1];
+          const center = prev[i];
+          const right = i === state.cols - 1 ? (wrap ? prev[0] : 0) : prev[i + 1];
+          next[i] = state.ruleBits[(left << 2) | (center << 1) | right];
+        }
+
+        state.rows.push(next);
+        state.generation += 1;
+        const maxRows = state.rowsVisible + 4;
+        if (state.rows.length > maxRows) state.rows.splice(1, state.rows.length - maxRows);
+      }
+
+      function ensureVertexCapacity(floatCount) {
+        if (state.vertexData.length >= floatCount) return;
+        let size = state.vertexData.length;
+        while (size < floatCount) size *= 2;
+        state.vertexData = new Float32Array(size);
+      }
+
+      function uploadCells() {
+        const s = state.cellSize;
+        const padX = Math.round((state.w - state.cols * s) / 2);
+        const padY = renderPadding.top;
+        const start = Math.max(0, state.rows.length - state.rowsVisible);
+        const visibleCount = state.rows.length - start;
+        let live = 0;
+
+        for (let r = start; r < state.rows.length; r++) {
+          const row = state.rows[r];
+          for (let c = 0; c < state.cols; c++) live += row[c];
+        }
+
+        ensureVertexCapacity(live * 4);
+        let idx = 0;
+        for (let r = start; r < state.rows.length; r++) {
+          const visualRow = r - start;
+          const row = state.rows[r];
+          const age = visibleCount <= 1 ? 1 : visualRow / (visibleCount - 1);
+          const y = padY + visualRow * s + s * 0.5;
+          for (let c = 0; c < state.cols; c++) {
+            if (!row[c]) continue;
+            state.vertexData[idx++] = padX + c * s + s * 0.5;
+            state.vertexData[idx++] = y;
+            state.vertexData[idx++] = age;
+            state.vertexData[idx++] = (c / Math.max(1, state.cols - 1)) + state.generation * 0.002;
+          }
+        }
+        state.vertexCount = live;
+
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.cells);
+        gl.bufferData(gl.ARRAY_BUFFER, state.vertexData.subarray(0, live * 4), gl.DYNAMIC_DRAW);
+      }
+
+      function drawScene(now = performance.now()) {
+        if (!gl || !programs) return;
+        const t = now / 1000;
+        gl.viewport(0, 0, canvas.width, canvas.height);
+
+        const s = state.cellSize;
+        const padX = Math.round((state.w - state.cols * s) / 2);
+        const padY = renderPadding.top;
+
+        gl.disable(gl.BLEND);
+        gl.useProgram(programs.bg);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffers.bg);
+        gl.enableVertexAttribArray(programs.bgAttrs.clip);
+        gl.vertexAttribPointer(programs.bgAttrs.clip, 2, gl.FLOAT, false, 0, 0);
+        gl.uniform2f(programs.bgUniforms.resolution, state.w, state.h);
+        gl.uniform1f(programs.bgUniforms.time, t);
+        gl.uniform1f(programs.bgUniforms.showGrid, state.showGrid ? 1 : 0);
+        gl.uniform1f(programs.bgUniforms.cellSize, state.cellSize);
+        gl.uniform4f(programs.bgUniforms.gridRect, padX, padY, state.cols * s, state.rowsVisible * s);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+        uploadCells();
+        if (state.vertexCount > 0) {
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+          gl.useProgram(programs.cells);
+          gl.bindBuffer(gl.ARRAY_BUFFER, buffers.cells);
+          const stride = 4 * 4;
+          gl.enableVertexAttribArray(programs.cellAttrs.position);
+          gl.vertexAttribPointer(programs.cellAttrs.position, 2, gl.FLOAT, false, stride, 0);
+          gl.enableVertexAttribArray(programs.cellAttrs.age);
+          gl.vertexAttribPointer(programs.cellAttrs.age, 1, gl.FLOAT, false, stride, 2 * 4);
+          gl.enableVertexAttribArray(programs.cellAttrs.phase);
+          gl.vertexAttribPointer(programs.cellAttrs.phase, 1, gl.FLOAT, false, stride, 3 * 4);
+          gl.uniform2f(programs.cellUniforms.resolution, state.w, state.h);
+          gl.uniform1f(programs.cellUniforms.cellSize, Math.min(state.cellSize * 1.08, state.maxPointSize));
+          gl.uniform1f(programs.cellUniforms.time, t);
+          gl.uniform1f(programs.cellUniforms.glow, state.glow);
+          gl.drawArrays(gl.POINTS, 0, state.vertexCount);
+        }
+      }
+
+      function render(now) {
+        rafPending = false;
+        const dt = Math.min(250, now - state.lastTime);
+        state.lastTime = now;
+
+        if (state.running) {
+          state.elapsed += dt / 1000;
+          const interval = 1 / state.speed;
+          let steps = 0;
+          while (state.elapsed >= interval && steps < 24) {
+            stepAutomaton();
+            state.elapsed -= interval;
+            steps++;
+          }
+          if (steps) updateMetrics();
+        }
+
+        drawScene(now);
+        if (state.running) scheduleRender(state.frameDelay);
+      }
+
+      function scheduleRender(delay = 0) {
+        if (rafPending) return;
+        rafPending = true;
+        const queueFrame = () => requestAnimationFrame(render);
+        if (delay > 0) window.setTimeout(queueFrame, delay);
+        else queueFrame();
+      }
+
+      function updateMetrics() {
+        const row = state.rows[state.rows.length - 1] || [];
+        let live = 0;
+        for (let i = 0; i < row.length; i++) live += row[i];
+        const density = row.length ? live / row.length : 0;
+        const entropy = density <= 0 || density >= 1 ? 0 : -(density * Math.log2(density) + (1 - density) * Math.log2(1 - density));
+        controls.generationMetric.textContent = String(state.generation);
+        controls.densityMetric.textContent = `${(density * 100).toFixed(1)}%`;
+        controls.entropyMetric.textContent = entropy.toFixed(2);
+      }
+
+      function updatePlayButton() {
+        controls.playPause.textContent = state.running ? 'Pause' : 'Play';
+        controls.playPause.classList.toggle('primary', !state.running);
+      }
+
+      function toggleSeedAt(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+        const s = state.cellSize;
+        const padX = (state.w - state.cols * s) / 2;
+        const padY = renderPadding.top;
+        const col = Math.floor((x - padX) / s);
+        const row = Math.floor((y - padY) / s);
+        if (col < 0 || col >= state.cols || row > 4) return;
+
+        const seed = state.rows[0] ? Uint8Array.from(state.rows[0]) : new Uint8Array(state.cols);
+        seed[col] = seed[col] ? 0 : 1;
+        state.rows = [seed];
+        state.generation = 0;
+        state.elapsed = 0;
+        state.seedMode = 'hand-edited row';
+        controls.modeChip.textContent = 'Seed: hand-edited row';
+        updateMetrics();
+        scheduleRender();
+      }
+
+      function savePng() {
+        drawScene(performance.now());
+        const link = document.createElement('a');
+        link.download = `rule-${state.rule}-webgl-generation-${state.generation}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      }
+
+      function showNoWebGL() {
+        const ctx = canvas.getContext('2d');
+        const rect = stage.getBoundingClientRect();
+        canvas.width = Math.max(1, Math.floor(rect.width));
+        canvas.height = Math.max(1, Math.floor(rect.height));
+        ctx.fillStyle = '#050712';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#f1f7ff';
+        ctx.font = '700 22px system-ui, sans-serif';
+        ctx.fillText('WebGL is unavailable in this browser.', 32, 52);
+        ctx.fillStyle = '#8ba0c6';
+        ctx.font = '14px system-ui, sans-serif';
+        ctx.fillText('Enable hardware acceleration or try another browser.', 32, 82);
+      }
+
+      controls.playPause.addEventListener('click', () => {
+        state.running = !state.running;
+        state.elapsed = 0;
+        state.lastTime = performance.now();
+        updatePlayButton();
+        scheduleRender();
+      });
+      controls.stepOnce.addEventListener('click', () => {
+        state.running = false;
+        updatePlayButton();
+        stepAutomaton();
+        updateMetrics();
+        scheduleRender();
+      });
+      controls.resetSingle.addEventListener('click', () => resetSingle(state.running));
+      controls.randomSeed.addEventListener('click', resetRandom);
+      controls.ruleMap.addEventListener('click', (event) => {
+        const bitButton = event.target.closest('[data-rule-bit]');
+        if (!bitButton) return;
+        const bit = Number(bitButton.dataset.ruleBit);
+        if (!Number.isInteger(bit) || bit < 0 || bit > 7) return;
+        setRule(state.rule ^ (1 << bit));
+      });
+      controls.ruleSlider.addEventListener('input', () => setRule(controls.ruleSlider.value));
+      controls.ruleNumber.addEventListener('input', () => setRule(controls.ruleNumber.value));
+      controls.speed.addEventListener('input', () => {
+        state.speed = Number(controls.speed.value);
+        controls.speedValue.textContent = String(state.speed);
+        scheduleRender();
+      });
+      controls.cellSize.addEventListener('input', () => {
+        state.cellSize = Number(controls.cellSize.value);
+        controls.cellSizeValue.textContent = `${state.cellSize} px`;
+        resize();
+      });
+      controls.glow.addEventListener('input', () => {
+        state.glow = Number(controls.glow.value) / 100;
+        controls.glowValue.textContent = `${Math.round(state.glow * 100)}%`;
+        scheduleRender();
+      });
+      controls.wrapEdges.addEventListener('change', () => {
+        state.wrap = controls.wrapEdges.checked;
+        state.rows = [state.rows[0] || new Uint8Array(state.cols)];
+        state.generation = 0;
+        state.elapsed = 0;
+        updateMetrics();
+        scheduleRender();
+      });
+      controls.showGrid.addEventListener('change', () => {
+        state.showGrid = controls.showGrid.checked;
+        scheduleRender();
+      });
+      canvas.addEventListener('pointerdown', (event) => toggleSeedAt(event.clientX, event.clientY));
+      window.addEventListener('resize', resize);
+      window.addEventListener('keydown', (event) => {
+        if (event.target && ['INPUT', 'BUTTON'].includes(event.target.tagName)) return;
+        if (event.code === 'Space') {
+          event.preventDefault();
+          state.running = !state.running;
+          state.elapsed = 0;
+          state.lastTime = performance.now();
+          updatePlayButton();
+          scheduleRender();
+        } else if (event.key === 'n' || event.key === 'N') {
+          state.running = false;
+          updatePlayButton();
+          stepAutomaton();
+          updateMetrics();
+          scheduleRender();
+        } else if (event.key === 'r' || event.key === 'R') {
+          resetSingle(state.running);
+        } else if (event.key === 's' || event.key === 'S') {
+          savePng();
+        }
+      });
+
+      setRule(30, false);
+      controls.speedValue.textContent = String(state.speed);
+      controls.cellSizeValue.textContent = `${state.cellSize} px`;
+      controls.glowValue.textContent = `${Math.round(state.glow * 100)}%`;
+
+      if (!initWebGL()) {
+        showNoWebGL();
+        return;
+      }
+
+      resize();
+      scheduleRender();
+    })();
+  </script>
+</body>
+</html>
